@@ -603,7 +603,22 @@ namespace iidxtra::gauge
             if (attempts[owner].options.mode != type::Default)
                 return 0;
 
-            // Otherwise, return the original result.
+                        // DB practice: replace ASSIST CLEAR with the gauge's own lamp.
+            if (result == 2 && bm2dx::addr->IS_BATTLE_MODE_FN && bm2dx::addr->GET_PLAYER_OPTIONS)
+            {
+                auto* current = options();
+                if (current && reinterpret_cast<bool (*)(void*)>(bm2dx::addr->IS_BATTLE_MODE_FN)(current))
+                {
+                    switch (current->blocks[2].normal_gauge)
+                    {
+                        case 0: return 4; // NORMAL
+                        case 2: return 3; // EASY
+                        case 3: return 5; // HARD
+                        case 4: return 6; // EX HARD
+                        default: break;   // ASSIST EASY stays ASSIST
+                    }
+                }
+            }
             return result;
         }
     }
