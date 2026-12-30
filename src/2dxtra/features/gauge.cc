@@ -584,23 +584,29 @@ namespace iidxtra::gauge
             gauge_render::begin_draw(active_options(player), native_gauge, tint_easy_enabled.load());
         }
 
-        auto result_clear(unsigned player) -> std::intptr_t
+                auto result_clear(unsigned player) -> std::intptr_t
         {
-            const auto result = result_clear_hook.call<std::intptr_t>(player);
-                        // TEMP: dump the option blocks to a text file.
-            if (auto* dump = options())
+            // DP option block: +0x50 = auto scratch, +0x54 = legacy note.
+            int* flags = nullptr;
+            if (bm2dx::addr->IS_BATTLE_MODE_FN && bm2dx::addr->GET_PLAYER_OPTIONS)
             {
-                std::ofstream file("dbr_options.txt", std::ios::app);
-                const auto* words = reinterpret_cast<const int*>(&dump->blocks[0]);
-                file << "player=" << player << " result=" << result;
-                for (int i = 0; i < 141; ++i)
-                {
-                    if (i % 47 == 0)
-                        file << "\nblock" << i / 47 << ":";
-                    file << " " << words[i];
-                }
-                file << "\n";
+                auto* current = options();
+                if (current && reinterpret_cast<bool (*)(void*)>(bm2dx::addr->IS_BATTLE_MODE_FN)(current))
+                    flags = reinterpret_cast<int*>(reinterpret_cast<std::byte*>(&current->blocks[2]) + 0x50);
             }
+            const bool legacy = flags && flags[1] != 0;
+            const bool scratch_only = flags && flags[0] == 1 && !legacy;
+
+            // Hide auto scratch only while the game judges the clear type.
+            if (scratch_only)
+                flags[0] = 0;
+            auto result = result_clear_hook.call<std::intptr_t>(player);
+            if (scratch_only)
+                flags[0] = 1;
+
+            // Any legacy play: cap the lamp at ASSIST CLEAR.
+            if (legacy && result > 2)
+                result = 2;
 
             // Preserve Full Combo; other saving restrictions still apply.
             if (result == 7)
@@ -618,22 +624,7 @@ namespace iidxtra::gauge
             if (attempts[owner].options.mode != type::Default)
                 return 0;
 
-                        // DB practice: replace ASSIST CLEAR with the gauge's own lamp.
-            if (result == 2 && bm2dx::addr->IS_BATTLE_MODE_FN && bm2dx::addr->GET_PLAYER_OPTIONS)
-            {
-                auto* current = options();
-                if (current && reinterpret_cast<bool (*)(void*)>(bm2dx::addr->IS_BATTLE_MODE_FN)(current))
-                {
-                    switch (current->blocks[2].normal_gauge)
-                    {
-                        case 0: return 4; // NORMAL
-                        case 2: return 3; // EASY
-                        case 3: return 5; // HARD
-                        case 4: return 6; // EX HARD
-                        default: break;   // ASSIST EASY stays ASSIST
-                    }
-                }
-            }
+            // Otherwise, return the original result.
             return result;
         }
     }
