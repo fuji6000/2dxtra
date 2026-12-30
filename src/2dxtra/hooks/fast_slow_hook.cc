@@ -85,6 +85,7 @@ namespace iidxtra::fast_slow_hook
     auto display_options = fast_slow_display::options_t {};
     auto installed = false;
     std::atomic<int> break_count { 0 };
+    std::atomic<bool> press_poor { false };
 
     auto get_options() -> fast_slow_display::options_t
     {
@@ -200,11 +201,11 @@ namespace iidxtra::fast_slow_hook
                 return 0;
             }
             const bool head_timing = is_press || judgment.head.has_value();
-                        // Count only judgments that break the combo (not empty POOR).
+                                    // Mark empty POOR from a press; misses are counted at display time.
+            press_poor = is_press && judgment.grade == bm2dx::judge_grade::late_poor;
+
             if (judgment.grade == bm2dx::judge_grade::early_bad ||
-                judgment.grade == bm2dx::judge_grade::late_bad ||
-                (judgment.grade == bm2dx::judge_grade::late_poor && !is_press) ||
-                (judgment.grade == bm2dx::judge_grade::early_poor && is_release))
+                judgment.grade == bm2dx::judge_grade::late_bad)
                 ++break_count;
 
             if (capture_enabled && valid_note && (is_press || is_release))
@@ -272,6 +273,8 @@ namespace iidxtra::fast_slow_hook
     {
         const auto result = original_judge_display_fn(display, code, combo, scratch);
         const auto player = read<judge_display_hook_context_t>(display).player;
+                if (code == bm2dx::judge_display_code::miss && !press_poor.exchange(false))
+            ++break_count;
 
         if (pending.live_sample && pending.player == player && pending.scratch == scratch &&
             code != bm2dx::judge_display_code::charge_hold)
