@@ -1,6 +1,7 @@
 #include <MinHook.h>
 #include <fmt/format.h>
 #include <cmath>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <string_view>
@@ -83,6 +84,7 @@ namespace iidxtra::fast_slow_hook
     auto cache = fast_slow_display::display_cache_t {};
     auto display_options = fast_slow_display::options_t {};
     auto installed = false;
+    std::atomic<int> break_count { 0 };
 
     auto get_options() -> fast_slow_display::options_t
     {
@@ -132,6 +134,7 @@ namespace iidxtra::fast_slow_hook
     // Called to reset judge display for a player.
     auto judge_display_init_hook_fn(void* display, const int player, const int mode) -> std::intptr_t
     {
+                break_count = 0;
         {
             const auto lock = std::lock_guard { state_mutex };
             cache.reset(player, reinterpret_cast<std::uintptr_t>(display));
@@ -197,6 +200,12 @@ namespace iidxtra::fast_slow_hook
                 return 0;
             }
             const bool head_timing = is_press || judgment.head.has_value();
+                        // Count only judgments that break the combo (not empty POOR).
+            if (judgment.grade == bm2dx::judge_grade::early_bad ||
+                judgment.grade == bm2dx::judge_grade::late_bad ||
+                (judgment.grade == bm2dx::judge_grade::late_poor && !is_press) ||
+                (judgment.grade == bm2dx::judge_grade::early_poor && is_release))
+                ++break_count;
 
             if (capture_enabled && valid_note && (is_press || is_release))
             {
@@ -531,7 +540,7 @@ namespace iidxtra::fast_slow_hook
         const auto lock = std::lock_guard { state_mutex };
         return installed;
     }
-
+    auto combo_breaks() -> int { return available() ? break_count.load() : -1; }
     auto set_options(const fast_slow_display::options_t value) -> void
     {
         const auto lock = std::lock_guard { state_mutex };
