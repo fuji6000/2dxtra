@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <atomic>
+#include <fstream>
 #include <cstddef>
 #include <limits>
 #include <mutex>
@@ -586,6 +587,20 @@ namespace iidxtra::gauge
         auto result_clear(unsigned player) -> std::intptr_t
         {
             const auto result = result_clear_hook.call<std::intptr_t>(player);
+                        // TEMP: dump the option blocks to a text file.
+            if (auto* dump = options())
+            {
+                std::ofstream file("dbr_options.txt", std::ios::app);
+                const auto* words = reinterpret_cast<const int*>(&dump->blocks[0]);
+                file << "player=" << player << " result=" << result;
+                for (int i = 0; i < 141; ++i)
+                {
+                    if (i % 47 == 0)
+                        file << "\nblock" << i / 47 << ":";
+                    file << " " << words[i];
+                }
+                file << "\n";
+            }
 
             // Preserve Full Combo; other saving restrictions still apply.
             if (result == 7)
