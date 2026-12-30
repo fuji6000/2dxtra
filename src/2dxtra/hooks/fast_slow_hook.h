@@ -6,5 +6,6 @@ namespace iidxtra::fast_slow_hook
 {
     auto install_hook() -> void;
     auto available() -> bool;
+    auto combo_breaks() -> int;
     auto set_options(fast_slow_display::options_t value) -> void;
 }
