@@ -600,7 +600,19 @@ namespace iidxtra::gauge
             // Hide auto scratch only while the game judges the clear type.
             if (scratch_only)
                 flags[0] = 0;
-            auto result = result_clear_hook.call<std::intptr_t>(player);
+                        auto result = result_clear_hook.call<std::intptr_t>(player);
+
+            // Auto scratch only: judge FULL COMBO from the miss count.
+            if (scratch_only && result >= 2 && result <= 6 && bm2dx::addr->GET_RESULT_MISS_FN)
+            {
+                const auto miss = reinterpret_cast<std::int32_t (*)(std::uint32_t)>(
+                    bm2dx::addr->GET_RESULT_MISS_FN)(player);
+                std::ofstream file("dbr_fc.txt", std::ios::app);
+                file << "player=" << player << " result=" << result << " miss=" << miss << "\n";
+                if (miss == 0)
+                    result = 7;
+            }
+
             if (scratch_only)
                 flags[0] = 1;
 
