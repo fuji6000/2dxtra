@@ -179,11 +179,6 @@ namespace iidxtra::practice
 
     auto window_open() -> bool { return visible.load(); }
 
-    static auto request_exit() -> void
-    {
-        state = in_run(state) ? phase::stopping : phase::idle;
-    }
-
     auto render_modifier() -> void
     {
         if (!installed) return;
@@ -228,16 +223,19 @@ namespace iidxtra::practice
             ImGui::SliderInt("Starting gauge", &start_percent, 2, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
             bool loop = repeat;
             if (ImGui::Checkbox("Repeat", &loop)) repeat = loop;
-            ImGui::Separator();
-            if (current != phase::idle)
+            if (current == phase::playing && loop)
             {
-                if (current == phase::armed) ImGui::TextUnformatted("Select a chart to begin.");
-                if (current == phase::playing) ImGui::TextDisabled("Gauge changes apply next run.");
-                if (current == phase::stopping) ImGui::TextUnformatted("Ending run...");
-                ImGui::BeginDisabled(current == phase::stopping);
-                if (ImGui::Button(current == phase::armed ? "Cancel" : "Exit practice")) request_exit();
-                ImGui::EndDisabled();
+                ImGui::SameLine();
+                ImGui::TextDisabled("Uncheck to exit after this run.");
             }
+            ImGui::Separator();
+            if (current == phase::armed)
+            {
+                ImGui::TextUnformatted("Select a chart to begin.");
+                if (ImGui::Button("Cancel")) state = phase::idle;
+            }
+            else if (current == phase::playing) ImGui::TextDisabled("Gauge changes apply next run.");
+            else if (current == phase::stopping) ImGui::TextUnformatted("Ending run...");
             else
             {
                 const auto reason = chart_set::switch_enabled ? unavailable_reason() : "Return to music select to start.";
